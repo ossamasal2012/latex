@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>محول الصور الذكي - Puter AI</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://js.puter.com/v2/"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/contrib/auto-render.min.js"></script>
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Noto+Kufi+Arabic:wght@400;700&display=swap');
+        
+        body {
+            font-family: 'Noto Kufi Arabic', 'Inter', sans-serif;
+            background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+            min-height: 100vh;
+        }
+
+        .glass-card {
+            background: rgba(255, 255, 255, 1);
+            border: 1px solid #e2e8f0;
+        }
+
+        .drop-zone {
+            transition: all 0.3s ease;
+            border: 2px dashed #cbd5e0;
+        }
+
+        .drop-zone.active {
+            border-color: #3b82f6;
+            background-color: #eff6ff;
+        }
+
+        .math-preview {
+            direction: ltr;
+        }
+
+        @keyframes pulse-soft {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.6; }
+        }
+        .loading-pulse { animation: pulse-soft 1.5s infinite; }
+    </style>
+</head>
+<body class="p-4 md:p-8 flex flex-col items-center">
+
+    <div class="max-w-4xl w-full mb-6 text-center">
+        <h1 class="text-3xl md:text-4xl font-extrabold text-slate-800 mb-2">
+            <i class="fas fa-microchip text-blue-600 ml-2"></i>محول الصور الذكي (Puter AI)
+        </h1>
+        <p class="text-slate-500">استخراج النصوص والمعادلات الرياضية مجاناً عبر نماذج Gemini الحديثة</p>
+    </div>
+
+    <div class="max-w-4xl w-full glass-card rounded-2xl shadow-xl p-6 md:p-8">
+        
+        <!-- Upload Area -->
+        <div id="drop-zone" class="drop-zone rounded-xl p-6 text-center cursor-pointer mb-6 relative group bg-slate-50 hover:bg-slate-100">
+            <input type="file" id="file-input" class="hidden" accept="image/*">
+            <div id="upload-prompt">
+                <i class="fas fa-cloud-upload-alt text-4xl text-slate-400 mb-3 group-hover:text-blue-500 transition-colors"></i>
+                <p class="text-lg font-semibold text-slate-700">اضغط هنا أو اسحب الصورة لرفعها</p>
+                <p class="text-xs text-slate-400 mt-2">يدعم PNG, JPG, WEBP</p>
+            </div>
+            <div id="preview-container" class="hidden flex flex-col items-center">
+                <img id="image-preview" class="max-h-64 rounded shadow-sm mb-3 border border-slate-200" src="" alt="Preview">
+                <button onclick="event.stopPropagation(); resetUpload()" class="text-red-500 hover:text-red-700 text-sm font-bold flex items-center gap-1">
+                    <i class="fas fa-times-circle"></i>إلغاء الصورة وتغييرها
+                </button>
+            </div>
+        </div>
+
+        <!-- Action Button -->
+        <button id="convert-btn" onclick="extractTextFromImage()" 
+                class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 px-6 rounded-xl shadow-md transition-all flex items-center justify-center gap-2 text-lg disabled:opacity-50 disabled:cursor-not-allowed">
+            <span id="btn-text">بدء التحليل باستخدام Gemini 3</span>
+            <div id="btn-loader" class="hidden animate-spin rounded-full h-5 w-5 border-2 border-white border-t-transparent"></div>
+        </button>
+
+        <div id="status-msg" class="hidden mt-4 text-center text-blue-600 font-bold loading-pulse text-sm">
+            <i class="fas fa-brain fa-spin ml-2"></i>جاري الاتصال بـ Puter AI ومعالجة الصورة...
+        </div>
+
+        <!-- Math Preview Area -->
+        <div id="math-display-container" class="hidden mt-6 p-4 border border-blue-200 rounded-xl bg-blue-50 relative">
+            <div class="flex justify-between items-center mb-3">
+                <span class="text-blue-700 font-bold text-xs uppercase flex items-center gap-1">
+                    <i class="fas fa-eye"></i> معاينة المعادلات (KaTeX):
+                </span>
+                <button onclick="copyElementText('math-preview-area')" class="bg-white hover:bg-slate-50 text-blue-600 px-3 py-1 rounded-lg text-xs font-bold border border-blue-200 shadow-sm flex items-center gap-1">
+                    <i class="fas fa-copy"></i> نسخ النص الظاهر
+                </button>
+            </div>
+            <div id="math-preview-area" class="math-preview text-xl text-center py-4 overflow-x-auto min-h-[60px] flex items-center justify-center text-slate-800"></div>
+        </div>
+
+        <!-- Text Output Area -->
+        <div class="mt-6">
+            <div class="flex justify-between items-center mb-2">
+                <div class="flex items-center gap-2">
+                    <label class="text-slate-700 font-bold text-sm">كود LaTeX (جاهز لـ Word):</label>
+                </div>
+                <button onclick="copyElementValue('result-area')" class="text-blue-600 hover:text-blue-800 text-xs font-bold flex items-center gap-1">
+                    <i class="fas fa-clipboard-list"></i> نسخ كود LaTeX
+                </button>
+            </div>
+            <textarea id="result-area" readonly 
+                      class="w-full h-40 p-4 rounded-xl border border-slate-200 text-slate-700 font-mono text-sm resize-none bg-slate-50 focus:outline-none"
+                      placeholder="ستظهر النتائج هنا بعد التحليل..."></textarea>
+            
+            <!-- Instructions for Word -->
+            <div class="mt-3 p-4 bg-emerald-50 border border-emerald-100 rounded-lg">
+                <h4 class="text-emerald-800 font-bold text-xs mb-2"><i class="fas fa-info-circle ml-1"></i> كيفية الاستخدام في Microsoft Word:</h4>
+                <ol class="text-[11px] text-emerald-700 space-y-1 list-decimal list-inside leading-relaxed">
+                    <li>قم بنسخ <strong>كود LaTeX</strong> من المربع أعلاه.</li>
+                    <li>اذهب الى هذا الموقع https://editor.codecogs.com/ والصق الكود وقم بتحميل المعادلة  
+
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 bg-slate-800 text-white px-6 py-2 rounded-full text-sm shadow-2xl opacity-0 transition-opacity duration-300 pointer-events-none z-50">
+        تم النسخ بنجاح!
+    </div>
+
+    <script>
+        const fileInput = document.getElementById('file-input');
+        const imagePreview = document.getElementById('image-preview');
+        const previewContainer = document.getElementById('preview-container');
+        const uploadPrompt = document.getElementById('upload-prompt');
+        const resultArea = document.getElementById('result-area');
+        const convertBtn = document.getElementById('convert-btn');
+        const mathDisplayContainer = document.getElementById('math-display-container');
+        const mathPreviewArea = document.getElementById('math-preview-area');
+        const toast = document.getElementById('toast');
+
+        let currentImageDataUrl = "";
+
+        // Event Listeners
+        document.getElementById('drop-zone').addEventListener('click', () => fileInput.click());
+        fileInput.addEventListener('change', (e) => handleFile(e.target.files[0]));
+
+        // Drag and Drop
+        const dropZone = document.getElementById('drop-zone');
+        dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('active'); });
+        dropZone.addEventListener('dragleave', () => dropZone.classList.remove('active'));
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('active');
+            handleFile(e.dataTransfer.files[0]);
+        });
+
+        function handleFile(file) {
+            if (file && file.type.startsWith('image/')) {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    currentImageDataUrl = e.target.result;
+                    imagePreview.src = currentImageDataUrl;
+                    uploadPrompt.classList.add('hidden');
+                    previewContainer.classList.remove('hidden');
+                };
+                reader.readAsDataURL(file);
+            }
+        }
+
+        function resetUpload() {
+            currentImageDataUrl = "";
+            fileInput.value = "";
+            uploadPrompt.classList.remove('hidden');
+            previewContainer.classList.add('hidden');
+            resultArea.value = "";
+            mathDisplayContainer.classList.add('hidden');
+        }
+
+        async function extractTextFromImage() {
+            if (!currentImageDataUrl) {
+                showToast("يرجى رفع صورة أولاً");
+                return;
+            }
+
+            setLoading(true);
+
+            // Updated Prompt for Puter.js and Word Compatibility
+            const systemPrompt = `
+                Extract all text and mathematical formulas from this image.
+                Rules:
+                1. Use standard LaTeX for any math symbols (e.g., \\sqrt{x}, \\frac{a}{b}, x^{2}).
+                2. Put every math expression inside single dollar signs $...$.
+                3. Keep normal Arabic/English text outside the dollar signs.
+                4. Ensure the output is compatible with Microsoft Word's LaTeX equation editor.
+                5. Do NOT include any markdown code blocks like \`\`\`latex or \`\`\`json. Just raw text.
+                6. If the image contains a problem, solve it or just transcribe it clearly.
+            `;
+
+            try {
+                // Using Puter.js to call Gemini
+                // We pass the prompt, the image data URL, and specify the model
+                const response = await puter.ai.chat(
+                    systemPrompt,
+                    currentImageDataUrl,
+                    { 
+                        model: 'gemini-3-flash-preview' // Using the high-speed flash model
+                    }
+                );
+
+                const extractedText = response.toString().trim();
+                
+                resultArea.value = extractedText;
+                
+                // Update KaTeX Preview
+                mathDisplayContainer.classList.remove('hidden');
+                mathPreviewArea.innerHTML = extractedText.replace(/\n/g, '<br>');
+                
+                renderMathInElement(mathPreviewArea, {
+                    delimiters: [
+                        {left: '$$', right: '$$', display: true},
+                        {left: '$', right: '$', display: false}
+                    ],
+                    throwOnError: false
+                });
+
+            } catch (error) {
+                console.error("Puter Error:", error);
+                resultArea.value = "حدث خطأ أثناء معالجة الصورة. يرجى المحاولة مرة أخرى.\n" + error.message;
+            } finally {
+                setLoading(false);
+            }
+        }
+
+        function setLoading(isLoading) {
+            convertBtn.disabled = isLoading;
+            document.getElementById('btn-loader').classList.toggle('hidden', !isLoading);
+            document.getElementById('btn-text').textContent = isLoading ? "جاري المعالجة الذكية..." : "بدء التحليل باستخدام Gemini 3";
+            document.getElementById('status-msg').classList.toggle('hidden', !isLoading);
+        }
+
+        function copyElementValue(id) {
+            const text = document.getElementById(id).value;
+            copyToClipboard(text);
+        }
+
+        function copyElementText(id) {
+            const text = document.getElementById(id).innerText;
+            copyToClipboard(text);
+        }
+
+        function copyToClipboard(text) {
+            if (!text) return;
+            const el = document.createElement('textarea');
+            el.value = text;
+            document.body.appendChild(el);
+            el.select();
+            document.execCommand('copy');
+            document.body.removeChild(el);
+            showToast("تم النسخ للحافظة!");
+        }
+
+        function showToast(msg) {
+            toast.textContent = msg;
+            toast.style.opacity = "1";
+            setTimeout(() => toast.style.opacity = "0", 2500);
+        }
+    </script>
+</body>
+</html>
